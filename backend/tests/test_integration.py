@@ -663,6 +663,39 @@ def test_multi_city_lifecycle_isolation_and_analytics(integration_env):
     assert len(cs["cities_breakdown"]) == 2
 
 
+def test_cors_allows_production_frontend_even_with_malformed_env(integration_env):
+    from app.core.config import Settings
+
+    assert "https://fleet-iq-two.vercel.app" in Settings(cors_origins="").cors_list
+    parsed = Settings(cors_origins='["https://fleet-iq-two.vercel.app/", "http://localhost:3000"]').cors_list
+    assert "https://fleet-iq-two.vercel.app" in parsed
+    assert "http://localhost:3000" in parsed
+
+    c = integration_env["client"]
+    origin = "https://fleet-iq-two.vercel.app"
+
+    health = c.get("/health", headers={"Origin": origin})
+    assert health.status_code == 200
+    assert health.headers.get("access-control-allow-origin") == origin
+
+    for path, method in (
+        ("/analytics/summary", "GET"),
+        ("/routing/optimize", "POST"),
+        ("/quantum/run", "POST"),
+    ):
+        pre = c.options(
+            path,
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        assert pre.status_code == 200
+        assert pre.headers.get("access-control-allow-origin") == origin
+        assert pre.headers.get("access-control-allow-credentials") == "true"
+
+
 def test_python_311_ast_syntax_compatibility():
     app_dir = pathlib.Path(__file__).resolve().parents[1] / "app"
     py_files = list(app_dir.rglob("*.py"))

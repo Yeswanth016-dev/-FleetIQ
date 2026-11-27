@@ -1,5 +1,15 @@
+import json
+import re
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEFAULT_ALLOWED_ORIGINS = (
+    "https://fleet-iq-two.vercel.app",
+)
+
+
+def _normalize_origin(origin: str) -> str:
+    return origin.strip().strip("\"'").rstrip("/")
 
 
 class Settings(BaseSettings):
@@ -15,7 +25,24 @@ class Settings(BaseSettings):
 
     @property
     def cors_list(self) -> list[str]:
-        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+        raw = (self.cors_origins or "").strip()
+        items: list[str] = []
+        if raw.startswith("[") and raw.endswith("]"):
+            try:
+                parsed = json.loads(raw)
+                if isinstance(parsed, list):
+                    items = [str(item) for item in parsed]
+            except Exception:
+                items = re.split(r"[\s,;]+", raw.strip("[]"))
+        elif raw:
+            items = re.split(r"[\s,;]+", raw)
+
+        normalized: list[str] = []
+        for candidate in [*items, *DEFAULT_ALLOWED_ORIGINS]:
+            cleaned = _normalize_origin(candidate)
+            if cleaned and cleaned not in normalized:
+                normalized.append(cleaned)
+        return normalized
 
 
 @lru_cache
