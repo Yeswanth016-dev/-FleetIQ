@@ -12,10 +12,49 @@ import type {
   Vehicle,
 } from "./types";
 
-const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:8000").replace(/\/+$/, "");
+const PRODUCTION_API_URL = "https://fleet-iq-uvjd-3cuex898m-yaash1.vercel.app";
+const LOCAL_DEV_API_URL = "http://localhost:8000";
+
+function isLocalHostname(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "0.0.0.0" ||
+    hostname === "::1"
+  );
+}
+
+function isLocalApiUrl(url: string): boolean {
+  try {
+    return isLocalHostname(new URL(url).hostname);
+  } catch {
+    return /localhost|127\.0\.0\.1|0\.0\.0\.0/i.test(url);
+  }
+}
 
 export function getApiBaseUrl(): string {
-  return API_BASE;
+  const configured = (
+    process.env.NEXT_PUBLIC_API_URL ||
+    process.env.NEXT_PUBLIC_API_BASE_URL ||
+    ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+
+  const isDeployedHost =
+    typeof window !== "undefined"
+      ? !isLocalHostname(window.location.hostname)
+      : Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
+
+  if (configured) {
+    if (isDeployedHost && isLocalApiUrl(configured)) {
+      return PRODUCTION_API_URL;
+    }
+    return configured;
+  }
+
+  const isProd = isDeployedHost || process.env.NODE_ENV === "production";
+  return isProd ? PRODUCTION_API_URL : LOCAL_DEV_API_URL;
 }
 
 export class ApiError extends Error {
@@ -30,6 +69,10 @@ async function apiFetch<T>(
   path: string,
   options: { method?: string; token?: string | null; body?: unknown } = {}
 ): Promise<T> {
+  const baseUrl = getApiBaseUrl().replace(/\/+$/, "");
+  const normalizedPath = `/${path.replace(/^\/+/, "")}`;
+  const url = `${baseUrl}${normalizedPath}`;
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
@@ -38,7 +81,7 @@ async function apiFetch<T>(
   }
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(url, {
       method: options.method || "GET",
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -47,7 +90,11 @@ async function apiFetch<T>(
   } catch (err) {
     const detail = err instanceof Error ? err.message : "Network error";
     throw new ApiError(
-      `Cannot reach FastAPI backend at ${API_BASE} (${detail}). Ensure uvicorn is running on port 8000.`,
+      `Cannot reach FastAPI backend at ${baseUrl} (${detail}).${
+        isLocalApiUrl(baseUrl)
+          ? " Ensure uvicorn is running on port 8000."
+          : " Verify the backend deployment URL, Vercel authentication/protection settings, and CORS configuration."
+      }`,
       0
     );
   }

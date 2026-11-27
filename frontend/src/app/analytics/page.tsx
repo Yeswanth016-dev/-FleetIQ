@@ -49,7 +49,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export default function AnalyticsPage() {
-  const { token } = useAuth();
+  const { token, loading: authLoading } = useAuth();
   const { activeCities, selectedCityId, selectedCity, setSelectedCityId, multiCityReady } = useCity();
   const { toast } = useToast();
   const { vehicles, deliveries } = useFleetData();
@@ -61,8 +61,10 @@ export default function AnalyticsPage() {
   const [kindFilter, setKindFilter] = useState<"all" | OptimizationKind>("all");
 
   const load = useCallback(async () => {
+    if (authLoading) return;
     if (!token) {
       setLoading(false);
+      setErrorMsg("Active Supabase authentication session is required to load analytics.");
       return;
     }
     setLoading(true);
@@ -75,7 +77,7 @@ export default function AnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, selectedCityId]);
+  }, [authLoading, token, selectedCityId]);
 
   useEffect(() => {
     load();
