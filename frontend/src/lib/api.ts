@@ -12,7 +12,7 @@ import type {
   Vehicle,
 } from "./types";
 
-const PRODUCTION_API_URL = "https://fleet-iq-uvjd-3cuex898m-yaash1.vercel.app";
+const PRODUCTION_API_URL = "https://fleet-iq-uvjd.vercel.app";
 const LOCAL_DEV_API_URL = "http://localhost:8000";
 
 function isLocalHostname(hostname: string): boolean {
@@ -33,11 +33,7 @@ function isLocalApiUrl(url: string): boolean {
 }
 
 export function getApiBaseUrl(): string {
-  const configured = (
-    process.env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_API_BASE_URL ||
-    ""
-  )
+  const configured = (process.env.NEXT_PUBLIC_API_URL || "")
     .trim()
     .replace(/\/+$/, "");
 
